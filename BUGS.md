@@ -61,3 +61,19 @@ Copy the block below for each bug. Sort them by priority (most important first).
 - **Automated test:** `tests/[file].spec.ts` — `[BUG-02] a successful payment shows the order confirmation`
 - **Root cause in the code (optional):**  `PAYMENT_TIMEOUT_MS = 3000` in `app/web/src/pages/Checkout.tsx` (line 8) is passed as `timeoutMs` to `api()`, which aborts the request with an AbortController (`app/web/src/api.ts`, line 9). The payment simulator in `app/server/api.ts` (line 185) waits 4000 ms when `total > 100` (700 ms otherwise). For orders above $100 the client aborts after 3 s, before the server answers, and shows a payment error, but the server still completes the order and the payment.
 
+## BUG-03 — Checkout accepts quantities above the available stock and leaves negative stock
+
+- **Source:** found by me
+- **Type:** Logic / Data
+- **Severity:** Critical (the shop sells units it does not have; inventory becomes negative)
+- **Priority:** P1 — orders that cannot be fulfilled and corrupted stock data; the server must enforce the rule even if the UI fails.
+- **Preconditions:** logged in as Ana; data reset (`npm run reset`); product "Ergonomic chair" (id 8) with stock = 2.
+- **Steps to reproduce:**
+  1. Log in as Ana.
+  2. Send POST /api/checkout with `items: [{ productId: 8, quantity: 3 }]`, no coupons, any shipping data and card 4242424242424242.
+  3. Check GET /api/products/8.
+- **Expected result:** `409` (out of stock, as documented in docs/API.md), no order created, stock unchanged (2).
+- **Actual result:** `201 Created`, an order for 3 units (total 387) is created and the stock becomes -1. The product page then shows a negative available stock.
+- **Evidence:** evidence/bug-03-console.png
+- **Automated test:** `tests/cart-and-checkout.spec.ts` — `[BUG-03] checkout rejects a quantity above the available stock`
+- **Root cause in the code (optional):** the checkout handler in `app/server/api.ts` does not seem to validate the requested quantity against the stock. Not confirmed yet.

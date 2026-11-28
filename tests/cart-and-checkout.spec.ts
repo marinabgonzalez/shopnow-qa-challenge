@@ -55,3 +55,28 @@ test("[BUG-02] a successful payment over $100 shows the order confirmation, not 
   await expect(page.getByTestId("order-success")).toBeVisible({ timeout: 20_000 });
   await expect(page.getByTestId("checkout-error")).toHaveCount(0);
 });
+
+
+
+test("[BUG-03] checkout rejects a quantity above the available stock", async ({ request }) => {
+  const loginRes = await request.post("/api/login", { data: USERS.ana });
+  expect(loginRes.ok()).toBeTruthy();
+
+  const products = await (await request.get("/api/products")).json();
+  const product = products
+    .filter((p: { stock: number }) => p.stock > 0)
+    .sort((a: { stock: number }, b: { stock: number }) => a.stock - b.stock)[0];
+
+  const res = await request.post("/api/checkout", {
+    data: {
+      items: [{ productId: product.id, quantity: product.stock + 1 }],
+      coupons: [],
+      shipping: { name: "Ana Garcia", address: "1234 Corrientes Ave" },
+      card: { number: "4242424242424242" },
+    },
+  });
+  expect(res.status()).toBe(409);
+
+  const after = await (await request.get(`/api/products/${product.id}`)).json();
+  expect(after.stock).toBeGreaterThanOrEqual(0);
+});
