@@ -92,3 +92,24 @@ test("[BUG-04] coupon validation is case-insensitive (API)", async ({ request })
     expect(body.percent).toBe(upper.percent);
   }
 });
+
+
+test("[BUG-05] the cart keeps the last added product after reloading the page", async ({ page, request }) => {
+  await login(page, USERS.ana);
+
+  const products = await (await request.get("/api/products")).json();
+  const [a, b] = products.filter((p: { stock: number }) => p.stock > 0);
+
+  await page.getByTestId("nav-products").click();
+  await page.getByTestId(`quick-add-${a.id}`).click();
+  await page.getByTestId(`quick-add-${b.id}`).click();
+
+  await page.getByTestId("nav-cart").click();
+  await expect(page.getByTestId(`cart-line-${a.id}`)).toBeVisible();
+  await expect(page.getByTestId(`cart-line-${b.id}`)).toBeVisible();
+
+  await page.reload();
+
+  await expect(page.getByTestId(`cart-line-${a.id}`)).toBeVisible();
+  await expect(page.getByTestId(`cart-line-${b.id}`)).toBeVisible();
+});
