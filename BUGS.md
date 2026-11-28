@@ -59,5 +59,5 @@ Copy the block below for each bug. Sort them by priority (most important first).
  
 - **Evidence:** evidence/bug-02-ui.png (error message), evidence/bug-02-network.png (201), evidence/bug-02-debugger.png (AbortError)
 - **Automated test:** `tests/[file].spec.ts` — `[BUG-02] a successful payment shows the order confirmation`
-- **Root cause in the code (optional):** in `app/src/api.ts` (line 9) the request is aborted with an AbortController and setTimeout ([X] ms), which is shorter than the payment processor's response time. The browser shows "AbortError: signal is aborted without reason", the UI treats it as a payment failure, but the server completes the order.
+- **Root cause in the code (optional):**  `PAYMENT_TIMEOUT_MS = 3000` in `app/web/src/pages/Checkout.tsx` (line 8) is passed as `timeoutMs` to `api()`, which aborts the request with an AbortController (`app/web/src/api.ts`, line 9). The payment simulator in `app/server/api.ts` (line 185) waits 4000 ms when `total > 100` (700 ms otherwise). For orders above $100 the client aborts after 3 s, before the server answers, and shows a payment error, but the server still completes the order and the payment.
 
