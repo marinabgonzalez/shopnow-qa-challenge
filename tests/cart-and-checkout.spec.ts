@@ -80,3 +80,15 @@ test("[BUG-03] checkout rejects a quantity above the available stock", async ({ 
   const after = await (await request.get(`/api/products/${product.id}`)).json();
   expect(after.stock).toBeGreaterThanOrEqual(0);
 });
+
+
+test("[BUG-04] coupon validation is case-insensitive (API)", async ({ request }) => {
+  const upper = await (await request.post("/api/coupons/validate", { data: { code: "FLOCK10" } })).json();
+
+  for (const code of ["flock10", "Flock10"]) {
+    const res = await request.post("/api/coupons/validate", { data: { code } });
+    expect(res.status()).toBe(200);
+    const body = await res.json();
+    expect(body.percent).toBe(upper.percent);
+  }
+});

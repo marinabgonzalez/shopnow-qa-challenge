@@ -77,3 +77,22 @@ Copy the block below for each bug. Sort them by priority (most important first).
 - **Evidence:** evidence/bug-03-console.png
 - **Automated test:** `tests/cart-and-checkout.spec.ts` — `[BUG-03] checkout rejects a quantity above the available stock`
 - **Root cause in the code (optional):** the checkout handler in `app/server/api.ts` does not seem to validate the requested quantity against the stock. Not confirmed yet.
+
+
+## BUG-04 — Coupon codes are case-sensitive: lowercase codes are accepted with a 0% discount
+
+- **Source:** user report 2 ("the discount code is accepted but the price doesn't change")
+- **Type:** Logic
+- **Severity:** High (the user believes a discount was applied, but the price does not change)
+- **Priority:** P2 — coupons drive conversion, the spec explicitly requires case-insensitive codes, and the user gets no error message.
+- **Preconditions:** logged in as Ana; cart with at least one product.
+- **Steps to reproduce:**
+  1. Open the cart.
+  2. Type `flock10` (lowercase) in the discount code field and click Apply.
+  3. Check the message and the Discount and Total lines.
+  4. API: POST /api/coupons/validate with `{ "code": "flock10" }`.
+- **Expected result:** `flock10`, `Flock10` and `FLOCK10` behave the same: "applied (10%)", Discount = 10% of the subtotal.
+- **Actual result:** the UI shows "Coupon flock10 applied (0%)", Discount stays at $0.00 and Total equals the subtotal. The API returns `200 { "code": "flock10", "percent": 0 }`, while `FLOCK10` returns `percent: 10`. Spaces around the code are handled correctly (` FLOCK10 ` returns 10). Checkout confirms it: POST /api/checkout on a $8.35 subtotal returns `discount: 0.84, total: 7.51` with `FLOCK10` but `discount: 0, total: 8.35` with `flock10`, so the user is charged the full price after seeing the coupon as applied.
+- **Evidence:** evidence/bug-04-coupon.png (cart) and evidence/bug-04-console.png (API responses)
+- **Automated test:** `tests/cart-and-checkout.spec.ts` — `[BUG-04] ...` (UI) and `[BUG-04b] ...` (API)
+- **Root cause in the code (optional):** the coupon lookup in `app/server/api.ts` does not normalize the case of the code (it trims spaces but does not uppercase it) and falls back to 0% instead of returning 404. Not confirmed yet.
