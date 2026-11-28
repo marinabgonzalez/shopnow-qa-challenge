@@ -18,3 +18,46 @@ Copy the block below for each bug. Sort them by priority (most important first).
 - **Evidence:** screenshot, request/response, video (optional)
 - **Automated test:** `tests/...` (if any)
 - **Root cause in the code (optional):**
+
+
+## BUG-01 — Cart accepts more units than the available stock
+
+- **Source:** found by me
+- **Type:** Logic
+- **Severity:** High (the spec's stock rule is not enforced in the cart; Critical if checkout also accepts the quantity, see note)
+- **Priority:** P2 — customers can build orders that cannot be fulfilled, and the cart ends up in an inconsistent state, but it is not a data-loss or double-charge issue.
+- **Preconditions:** logged in as Ana (ana@shopnow.test); data reset (`npm run reset`); product "Bluetooth headphones" with stock = 3.
+- **Steps to reproduce:**
+  1. Open the product list (or the product detail page) and find "Bluetooth headphones" (stock 3).
+  2. Click "Add to cart" repeatedly, 16 times in total.
+  3. Open the cart and check the quantity.
+  4. Click "+" on that item, then click "-".
+- **Expected result:** the quantity can never exceed the available stock (3); further additions are blocked and the user sees a message.
+- **Actual result:** the cart accepts and displays 16 units. The limit is only applied when the user changes the quantity manually: "+" is blocked, and "-" jumps back to 3.
+- **Evidence:** evidence/bug-01-cart.png
+- **Automated test:** `tests/[file].spec.ts` — `[BUG-01] cart quantity never exceeds the available stock`
+- **Root cause in the code (optional):** not investigated yet.
+
+**Note (to confirm):** I assume the limit must be enforced in the cart (UI) and also on the server. Result of POST /api/checkout with quantity > stock: [409 / 201]. If it returns 201, this must be reported as a separate Critical bug (checkout sells stock that does not exist).
+
+
+## BUG-02 — Checkout shows "We couldn't process your payment" but the payment succeeds
+
+- **Source:** user report 1 ("it says it failed, but I still got charged")
+- **Type:** Integration
+- **Severity:** Critical — the user is charged while the UI says the payment failed, and may retry and be charged twice.
+- **Priority:** P1 — it involves money and breaks trust; it affects every checkout slower than the front-end timeout.
+- **Preconditions:** logged in as Ana; data reset; cart with 1 unit of a product with stock; card 4242424242424242.
+
+- **Steps to reproduce:**
+  1. Go to checkout with the cart from the preconditions.
+  2. Fill in shipping name and address, and the card number.
+  3. Confirm the payment and wait.
+  4. Check GET /api/orders and GET /api/payments.
+- **Expected result:** the UI shows the order confirmation, and exactly one order and one payment exist.
+- **Actual result:** the UI shows "We couldn't process your payment. Please try again." while POST /api/checkout returns 201 Created. The new order and payment exist in /api/orders and /api/payments. 
+ 
+- **Evidence:** evidence/bug-02-ui.png (error message), evidence/bug-02-network.png (201), evidence/bug-02-debugger.png (AbortError)
+- **Automated test:** `tests/[file].spec.ts` — `[BUG-02] a successful payment shows the order confirmation`
+- **Root cause in the code (optional):** in `app/src/api.ts` (line 9) the request is aborted with an AbortController and setTimeout ([X] ms), which is shorter than the payment processor's response time. The browser shows "AbortError: signal is aborted without reason", the UI treats it as a payment failure, but the server completes the order.
+
