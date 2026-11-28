@@ -2,22 +2,6 @@
 
 Copy the block below for each bug. Sort them by priority (most important first).
 
----
-
-## BUG-01 — Short, descriptive title
-
-- **Source:** user report N / found by me
-- **Type:** UI / Logic / Integration / Data / Security
-- **Severity:** Critical / High / Medium / Low
-- **Priority:** P1 / P2 / P3 — and why
-- **Preconditions:**
-- **Steps to reproduce:**
-  1.
-- **Expected result:**
-- **Actual result:**
-- **Evidence:** screenshot, request/response, video (optional)
-- **Automated test:** `tests/...` (if any)
-- **Root cause in the code (optional):**
 
 ## BUG-02 — Checkout shows "We couldn't process your payment" but the payment succeeds
 
@@ -56,6 +40,26 @@ Copy the block below for each bug. Sort them by priority (most important first).
 - **Automated test:** `tests/cart-and-checkout.spec.ts` — `[BUG-03] checkout rejects a quantity above the available stock`
 - **Root cause in the code (optional):** the checkout handler in `app/server/api.ts` does not seem to validate the requested quantity against the stock. Not confirmed yet.
 
+
+## BUG-05 — Products added from the catalog's quick-add button are lost when the page is reloaded
+
+- **Source:** user report 3 ("some things disappear from my cart when I reload the page")
+- **Type:** Logic / Data
+- **Severity:** High (the spec says the cart persists; the user silently loses the items they chose)
+- **Priority:** P1 — the quick-add button is the main way to add products from the catalog and it fails without any message, so it causes lost sales on a core flow.
+- **Preconditions:** logged in as Ana; data reset (`npm run reset`); empty cart.
+- **Steps to reproduce:**
+  1. From the product list, click the quick-add button of two different products.
+  2. Open the cart: both are listed.
+  3. Reload the page (F5).
+- **Expected result:** both products are still in the cart (the spec says the cart persists even if the browser is closed).
+- **Actual result:** the cart is empty after the reload (`Cart (0)`), while the user is still logged in. Local Storage key `shopnow.cart` contains `{"items":[],"coupons":[]}`. Products added from the product detail page ("Add to cart") are kept correctly after a reload, so the problem only affects the quick-add path.
+- **Evidence:** evidence/bug-05-before.png and evidence/bug-05-after.png
+- **Automated test:** `tests/cart-and-checkout.spec.ts` — `[BUG-05] products added from the catalog quick-add button stay in the cart after reloading`
+- **Root cause in the code (optional):** not confirmed. The quick-add handler in `app/web/src/pages/Catalog.tsx` (`addToCart`) probably updates the in-memory cart without saving it to Local Storage, unlike the detail page.
+
+
+
 ## BUG-04 — Coupon codes are case-sensitive: lowercase codes are accepted with a 0% discount
 
 - **Source:** user report 2 ("the discount code is accepted but the price doesn't change")
@@ -71,7 +75,7 @@ Copy the block below for each bug. Sort them by priority (most important first).
 - **Expected result:** `flock10`, `Flock10` and `FLOCK10` behave the same: "applied (10%)", Discount = 10% of the subtotal.
 - **Actual result:** the UI shows "Coupon flock10 applied (0%)", Discount stays at $0.00 and Total equals the subtotal. The API returns `200 { "code": "flock10", "percent": 0 }`, while `FLOCK10` returns `percent: 10`. Spaces around the code are handled correctly (` FLOCK10 ` returns 10). Checkout confirms it: POST /api/checkout on a $8.35 subtotal returns `discount: 0.84, total: 7.51` with `FLOCK10` but `discount: 0, total: 8.35` with `flock10`, so the user is charged the full price after seeing the coupon as applied.
 - **Evidence:** evidence-bug-04-coupon.png (cart) and evidence-bug-04-console.png (API responses)
-- **Automated test:** `tests/cart-and-checkout.spec.ts` — `[BUG-04] coupon validation is case-insensitive (API)` (UI).
+- **Automated test:** `tests/cart-and-checkout.spec.ts` — `[BUG-04] coupon validation is case-insensitive (API)`.
 - **Root cause in the code (optional):** the coupon lookup in `app/server/api.ts` does not normalize the case of the code (it trims spaces but does not uppercase it) and falls back to 0% instead of returning 404. Not confirmed yet.
 
 ## BUG-01 — Cart accepts more units than the available stock
@@ -101,20 +105,3 @@ Copy the block below for each bug. Sort them by priority (most important first).
 
 
 
-## BUG-05 — The last product added to the cart disappears after reloading the page
-
-- **Source:** user report 3 ("some things disappear from my cart when I reload the page")
-- **Type:** Logic / Data
-- **Severity:** High (the spec says the cart persists; the user loses an item they chose and may not notice)
-- **Priority:** P2 — direct lost sales, but there is no money or stock corruption, and the user can add the item again.
-- **Preconditions:** logged in as Ana; data reset; empty cart.
-- **Steps to reproduce:**
-  1. From the product list, add product A ("Mechanical keyboard") to the cart.
-  2. Add product B ("Basic T-shirt") to the cart.
-  3. Open the cart: both products are listed.
-  4. Reload the page (F5).
-- **Expected result:** both products are still in the cart after the reload (the spec says the cart persists).
-- **Actual result:** the last product added ("Basic T-shirt") disappears. 
-- **Evidence:** evidence-bug-05-before.png and evidence-bug-05-after.png
-- **Automated test:** `tests/cart-and-checkout.spec.ts` — `[BUG-05] the cart keeps the last added product after reloading the page`
-- **Root cause in the code (optional):** not investigated yet.

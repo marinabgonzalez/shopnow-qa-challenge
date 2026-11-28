@@ -94,7 +94,7 @@ test("[BUG-04] coupon validation is case-insensitive (API)", async ({ request })
 });
 
 
-test("[BUG-05] the cart keeps the last added product after reloading the page", async ({ page, request }) => {
+test("[BUG-05] products added from the catalog quick-add button stay in the cart after reloading", async ({ page, request }) => {
   await login(page, USERS.ana);
 
   const products = await (await request.get("/api/products")).json();
